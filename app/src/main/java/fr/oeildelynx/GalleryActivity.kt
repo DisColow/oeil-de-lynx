@@ -129,7 +129,13 @@ class GalleryActivity : ComponentActivity() {
         root.addView(empty, LinearLayout.LayoutParams(-1, 0, 1f))
         list.emptyView = empty
 
-        deleteButton = LynxUi.button(this, "Supprimer la sélection", LynxUi.DANGER, R.drawable.ic_trash) { confirmDelete() }.apply { visibility = View.GONE }
+        // Barre de sélection : partager ou supprimer les clips choisis (appui long sur un clip).
+        deleteButton = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; visibility = View.GONE
+            addView(LynxUi.button(this@GalleryActivity, "Partager", LynxUi.CARD_HIGH, R.drawable.ic_share) { shareSelection() }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(LynxUi.button(this@GalleryActivity, "Supprimer", LynxUi.DANGER, R.drawable.ic_trash) { confirmDelete() },
+                LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(10) })
+        }
         root.addView(deleteButton, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), dp(6), dp(16), dp(20)) })
         setContentView(root)
         listAdapter = createAdapter()
@@ -301,6 +307,11 @@ class GalleryActivity : ComponentActivity() {
             }.show()
     }
 
+    private fun shareUri(capture: Capture): Uri? =
+        if (capture.legacyFile == null) capture.uri else try { ClipShare.uriFor(this, capture.legacyFile) } catch (_: Exception) { null }
+
+    private fun shareSelection() = ClipShare.share(this, captures.filter { selected.contains(it.name) }.mapNotNull { shareUri(it) })
+
     private fun showMenu() {
         LynxUi.sheet(this, "Galerie", listOf(
             LynxUi.SheetItem(R.drawable.ic_check, "Tout marquer comme vu", "${captures.count { it.name !in seen }} clip(s) non lu(s)") {
@@ -357,6 +368,7 @@ class GalleryActivity : ComponentActivity() {
         player = video
         val position = if (playingIndex >= 0) " · ${playingIndex + 1}/${captures.size}" else ""
         root.addView(LynxUi.header(this, "Lecture", SimpleDateFormat("EEE d MMM · HH:mm:ss", Locale.FRANCE).format(Date(capture.startMs)) + position,
+            LynxUi.iconButton(this, R.drawable.ic_share, "Partager ce clip", 0x66223029) { shareUri(capture)?.let { ClipShare.share(this, listOf(it)) } },
             LynxUi.iconButton(this, R.drawable.ic_rotate, "Pivoter la vidéo", 0x66223029) { video.rotateQuarter() }) { showList() })
         // Le lecteur occupe toute la place disponible et garde les proportions de la vidéo ;
         // flèches sur les bords : clip précédent (plus récent, à gauche) ou suivant (plus ancien, à droite), comme dans la liste.

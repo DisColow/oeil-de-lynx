@@ -298,6 +298,10 @@ class RemoteGalleryActivity : ComponentActivity() {
         }
         val position = if (playingIndex >= 0) " · ${playingIndex + 1}/${clips.size}" else ""
         page.addView(LynxUi.header(this, "Lecture", SimpleDateFormat("EEE d MMM · HH:mm:ss", Locale.FRANCE).format(Date(clip.start)) + position,
+            LynxUi.iconButton(this, R.drawable.ic_share, "Partager ce clip", 0x66223029) {
+                try { ClipShare.share(this, listOf(ClipShare.uriFor(this, file))) }
+                catch (_: Exception) { android.widget.Toast.makeText(this, "Partage impossible.", android.widget.Toast.LENGTH_SHORT).show() }
+            },
             LynxUi.iconButton(this, R.drawable.ic_rotate, "Pivoter la vidéo", 0x66223029) { video.rotateQuarter() }) { showList() })
         // Le lecteur occupe toute la place disponible et garde les proportions de la vidéo ;
         // flèches sur les bords pour télécharger et lire le clip voisin.

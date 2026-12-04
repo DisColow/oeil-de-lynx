@@ -2,9 +2,9 @@
 
 Application Android de surveillance locale. Elle surveille les mouvements et les sons, enregistre un clip vidéo avec audio lorsqu’une activité est détectée, puis classe ce clip dans la galerie de l’application et dans les applications photo qui lisent les vidéos de la médiathèque Android.
 
-**Version publiée actuelle : `1.29.0`** — APK signé disponible dans les [releases GitHub](https://github.com/DisColow/oeil-de-lynx/releases).
+**Version publiée actuelle : `1.30.0`** — APK signé disponible dans les [releases GitHub](https://github.com/DisColow/oeil-de-lynx/releases).
 
-Oui : on peut présenter le produit comme une première version stable « 1.0 ». Les APKs gardent leur numéro de release réel (`1.29.0` actuellement), car les versions antérieures ont déjà été publiées et Android utilise le numéro technique pour accepter les mises à jour.
+Oui : on peut présenter le produit comme une première version stable « 1.0 ». Les APKs gardent leur numéro de release réel (`1.30.0` actuellement), car les versions antérieures ont déjà été publiées et Android utilise le numéro technique pour accepter les mises à jour.
 
 ## Fonctions
 
@@ -17,6 +17,7 @@ Oui : on peut présenter le produit comme une première version stable « 1.0 »
 - Notification Android en priorité haute (bannière et son) sur le téléphone caméra à chaque détection. La toucher ouvre la galerie sur la capture correspondante.
 - Galerie plein écran : miniature (image prise à ~1 s du début, chargée en arrière-plan), début et fin du clip, lecture vidéo, sélection multiple et suppression avec confirmation.
 - La galerie retient sa position de défilement (au retour de la lecture et à la prochaine ouverture), affiche une pastille **Non lu / Vu** sur chaque clip (« Tout marquer comme vu » dans le menu ⋯), et propose **Supprimer tous les enregistrements** (menu ⋯, avec confirmation). En lecture, des **flèches sur les bords gauche et droit** passent au clip précédent (plus récent) ou suivant (plus ancien). La galerie à distance (spectateur) a les mêmes flèches, pastilles et mémoire de position.
+- **Partager** : en lecture, le bouton de partage (dans les deux galeries) envoie le clip vers une autre application (Messages, WhatsApp, Drive, e-mail…). Dans la galerie du téléphone, un appui long sélectionne plusieurs clips, puis « Partager » les envoie ensemble.
 - Enregistrement dans `Movies/Œil de Lynx`, donc consultable depuis les applications photo compatibles.
 - **Veille** : la surveillance peut être mise en veille (caméra, analyse et micro coupés) et reprise à distance depuis le spectateur, ou depuis la caméra ; mise en veille automatique sous 20 % de batterie hors charge, reprise automatique au branchement.
 - **Batterie de la caméra** visible sur le téléphone spectateur : pourcentage, en charge ou non, dans le direct et sous chaque caméra de la liste (vert, orange sous 50 %, rouge sous 20 %).
@@ -132,6 +133,7 @@ L’interface est construite en Kotlin avec des vues Android créées directemen
 | `MeteringZone.kt` | Point touché dans le direct → coordonnées dans l’image de la caméra (rotation annulée). |
 | `AlarmSiren.kt` / `AlarmVolume.kt` | Sirène à distance ; volume d’alarme poussé au maximum puis rétabli (partagé avec la voix). |
 | `TalkSpeaker.kt` | Téléphone caméra : lecture de la voix des spectateurs, volume d’alarme au maximum puis rétabli. |
+| `ClipShare.kt` | Partage des clips vers d’autres applications (feuille de partage Android, FileProvider pour les fichiers privés). |
 | `ClipPlayer.kt` | Lecteur vidéo des galeries (TextureView) : plein écran proportionné et rotation par quart de tour. |
 | `DeviceOrientation.kt` | Position physique du téléphone caméra → rotation des images (direct et clips). |
 | `LynxUi.kt` | Système visuel commun : couleurs, typographie, boutons, cartes, pastilles d’état, feuille de menu. |
@@ -224,7 +226,7 @@ git tag v1.29.0
 git push origin v1.29.0
 ```
 
-Remplacer `1.29.0` par le prochain numéro non utilisé. Le workflow extrait le numéro depuis le tag, exécute les tests unitaires et Android Lint, compile `assembleRelease`, signe l’APK et le bundle Play, et les joint à une GitHub Release sous les noms `oeil-de-lynx-X.Y.Z.apk` et `oeil-de-lynx-X.Y.Z.aab`.
+Remplacer `1.30.0` par le prochain numéro non utilisé. Le workflow extrait le numéro depuis le tag, exécute les tests unitaires et Android Lint, compile `assembleRelease`, signe l’APK et le bundle Play, et les joint à une GitHub Release sous les noms `oeil-de-lynx-X.Y.Z.apk` et `oeil-de-lynx-X.Y.Z.aab`.
 
 Le workflow attend deux secrets Actions au niveau du dépôt :
 
