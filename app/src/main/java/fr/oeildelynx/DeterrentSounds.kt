@@ -219,45 +219,60 @@ internal object DeterrentSounds {
      *   pénible pour le chat, et sans répit ; discrète pour laisser l’essentiel de la puissance entre 2 et 12 kHz.
      * - Ordre et durées imprévisibles, avec de brefs silences suivis d’attaques brusques : effet de sursaut
      *   renouvelé, le chat ne s’habitue pas.
-     * - Saturation forte : forme d’onde presque carrée, énergie moyenne proche du maximum (le plus fort que
-     *   le haut-parleur puisse sortir au volume d’alarme maximal).
+     * - Écrêtage dur assumé : forme d’onde carrée, énergie moyenne au maximum numérique ; la caméra ajoute
+     *   un amplificateur de sonie Android par-dessus (voir SoundBoard), quitte à saturer le haut-parleur.
+     * - Motifs courts (0,3–0,8 s), souvent superposés deux par deux, hurlement de chat en furie en plus.
      */
     private fun catNightmare(random: Random): ShortArray {
         val n = samples(NIGHTMARE_SECONDS)
         val out = DoubleArray(n)
         var at = 0
         var last = -1
-        while (at < n) {
-            // Jamais deux fois le même motif de suite.
-            var kind = random.nextInt(7)
-            if (kind == last) kind = (kind + 1 + random.nextInt(6)) % 7
-            last = kind
-            val part = when (kind) {
-                0 -> hiss(random, random.nextDouble(0.5, 1.1))
-                1 -> sequence(*Array(random.nextInt(3, 6)) { sequence(spit(random), silence(random.nextDouble(0.03, 0.12))) })
-                2 -> screech(random.nextDouble(0.5, 1.0), random.nextDouble(2_600.0, 4_200.0))
-                3 -> chirps(random, random.nextDouble(0.6, 1.2))
-                4 -> foil(random, random.nextDouble(0.5, 0.9)).mix(normalize(air(random, 0.5), 0.6))
-                5 -> pulses(random.nextDouble(0.5, 1.0), random.nextDouble(6_000.0, 9_000.0))
-                else -> screech(random.nextDouble(0.4, 0.8), random.nextDouble(7_000.0, 9_500.0))
-            }
-            normalize(part).copyInto(out, at, 0, minOf(part.size, n - at))
-            at += part.size
-            // Bref silence de temps en temps : l’attaque suivante surprend davantage.
-            if (random.nextInt(3) == 0) at += samples(random.nextDouble(0.06, 0.18))
+        fun motif(kind: Int): DoubleArray = when (kind) {
+            0 -> hiss(random, random.nextDouble(0.3, 0.7))
+            1 -> sequence(*Array(random.nextInt(3, 7)) { sequence(spit(random), silence(random.nextDouble(0.02, 0.07))) })
+            2 -> screech(random.nextDouble(0.3, 0.7), random.nextDouble(2_600.0, 4_200.0))
+            3 -> chirps(random, random.nextDouble(0.4, 0.8))
+            4 -> foil(random, random.nextDouble(0.35, 0.6)).mix(normalize(air(random, 0.4), 0.8))
+            5 -> pulses(random.nextDouble(0.3, 0.7), random.nextDouble(5_000.0, 9_000.0))
+            6 -> scream(random.nextDouble(0.4, 0.8))
+            else -> screech(random.nextDouble(0.3, 0.6), random.nextDouble(7_000.0, 9_500.0))
         }
-        // Nappe aiguë continue (13–17 kHz, balayage lent).
+        while (at < n) {
+            // Jamais deux fois le même motif de suite ; motifs courts pour ne laisser aucun répit.
+            var kind = random.nextInt(8)
+            if (kind == last) kind = (kind + 1 + random.nextInt(7)) % 8
+            last = kind
+            var part = normalize(motif(kind))
+            // Une fois sur deux, un second motif superposé : encore plus dense et plus agressif.
+            if (random.nextBoolean()) part = normalize(part.mix(normalize(motif((kind + 1 + random.nextInt(7)) % 8), 0.8)))
+            part.copyInto(out, at, 0, minOf(part.size, n - at))
+            at += part.size
+            // Coupure franche (vrai silence) de temps en temps : l’attaque suivante fait sursauter.
+            if (random.nextInt(4) == 0) at += samples(random.nextDouble(0.05, 0.12))
+        }
+        val gaps = BooleanArray(n) { out[it] == 0.0 }
+        // Nappe aiguë continue (13–17 kHz, balayage lent), coupée pendant les silences de sursaut.
         var phase = 0.0
         val bed = DoubleArray(n) { i ->
             val f = 15_000 + 2_000 * sin(2 * PI * 0.7 * i / RATE)
             phase += 2 * PI * f / RATE
             sin(phase)
         }
-        val mixed = DoubleArray(n) { out[it] + 0.18 * bed[it] }
-        val faded = mixed * envelope(n, 0.003, 0.05)
-        // Saturation forte (quasi carrée) : énergie moyenne maximale.
-        val drive = 4.0
-        return ShortArray(n) { (tanh(faded[it] * drive) / tanh(drive) * 32_400).toInt().coerceIn(-32_767, 32_767).toShort() }
+        val mixed = DoubleArray(n) { if (gaps[it]) 0.0 else out[it] + 0.2 * bed[it] }
+        // Écrêtage dur volontaire (gain ×12) : forme d’onde carrée, son saturé au niveau maximal.
+        return ShortArray(n) { (mixed[it] * 12).coerceIn(-1.0, 1.0).let { v -> (v * 32_767).toInt().toShort() } }
+    }
+
+    /** Hurlement de chat en furie : voix aiguë (≈ 900 → 1 600 Hz) à vibrato rapide et harmoniques rugueuses. */
+    private fun scream(seconds: Double): DoubleArray {
+        val n = samples(seconds); var phase = 0.0
+        return normalize(DoubleArray(n) { i ->
+            val t = i.toDouble() / RATE
+            val f = (900 + 700 * (i.toDouble() / n)) * (1 + 0.08 * sin(2 * PI * 13 * t))
+            phase += 2 * PI * f / RATE
+            tanh(5 * (sin(phase) + 0.6 * sin(3 * phase) + 0.4 * sin(5.03 * phase)))
+        } * envelope(n, 0.003, 0.02))
     }
 
     /** Crachat de chat : souffle très bref et violent. */
