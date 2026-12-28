@@ -14,4 +14,4 @@ Les sons dissuasifs de l’application (`app/src/main/res/raw/fx_*.ogg`) sont de
 
 | Chat en colère (`fx_angrycat`) | « Miaulement de chat en colère (chat méchant) » | Fourni par le propriétaire de l’application | **Source et licence à confirmer** avant toute diffusion publique (Play Store) |
 
-Le « son très aigu » est généré par l’application. Les sons dont l’enregistrement n’est pas fourni sont synthétisés par l’application.
+Le « son très aigu » et le « Cauchemar du chat » sont générés par l’application. Les sons dont l’enregistrement n’est pas fourni sont synthétisés par l’application.

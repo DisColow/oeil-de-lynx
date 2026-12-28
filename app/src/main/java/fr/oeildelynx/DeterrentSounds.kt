@@ -21,6 +21,7 @@ internal object DeterrentSounds {
      * la version synthétisée ne sert que si l’enregistrement manque ou ne peut pas être lu.
      */
     enum class Effect(val id: String, val label: String, val description: String, val recording: String?) {
+        CAT_NIGHTMARE("catnightmare", "Cauchemar du chat", "20 s du pire pour un chat : feulements, crachats, crissements aigus, sifflements (synthétisé)", null),
         ANGRY_CAT("angrycat", "Chat en colère", "Miaulements furieux d’un chat méchant", "fx_angrycat"),
         HISS("hiss", "Feulement", "Vrai chat qui feule", "fx_hiss"),
         GROWL_HISS("growl", "Grognement + feulement", "Grondement grave puis feulement (synthétisé)", "fx_growl"),
@@ -36,6 +37,11 @@ internal object DeterrentSounds {
         companion object { fun byId(id: String?) = entries.firstOrNull { it.id == id } }
     }
 
+    /** Durée de lecture maximale d’un son sur la caméra (le micro ignore ce temps-là). */
+    fun playMs(effect: Effect) = if (effect == Effect.CAT_NIGHTMARE) (NIGHTMARE_SECONDS * 1000).toLong() + 1_000 else 12_000L
+
+    const val NIGHTMARE_SECONDS = 20.0
+
     fun render(effect: Effect, seed: Int = 7): ShortArray {
         val random = Random(seed)
         val signal = when (effect) {
@@ -50,6 +56,7 @@ internal object DeterrentSounds {
             Effect.HIGH -> sequence(*Array(3) { sequence(tone(15_000.0, 0.35), silence(0.12)) })
             Effect.FOIL -> foil(random, 1.6)
             Effect.HORN -> horn(1.4)
+            Effect.CAT_NIGHTMARE -> return catNightmare(random)
         }
         return toPcm(signal)
     }
@@ -199,6 +206,97 @@ internal object DeterrentSounds {
             tanh(4 * sin(2 * PI * 220 * t)) + tanh(4 * sin(2 * PI * 233 * t)) + 0.5 * tanh(4 * sin(2 * PI * 440 * t))
         }
         return normalize(wave * envelope(n, 0.03, 0.15))
+    }
+
+    /**
+     * « Cauchemar du chat » : 20 s conçues pour être insupportables à un chat, au niveau le plus fort possible.
+     * - Les chats entendent jusqu’à ~64 kHz et sont les plus sensibles vers 8 kHz : tout se joue entre 2 et
+     *   20 kHz (le haut de la plage que le haut-parleur d’un téléphone sait encore produire).
+     * - Signaux de menace de l’espèce : feulements et crachats (souffle 2–10 kHz à attaque brutale).
+     * - Crissements dissonants (deux aigus proches qui battent, façon craie / métal), sifflements qui montent
+     *   très haut (8 → 17 kHz), crépitements d’emballage et jet d’air : les bruits que les chats fuient.
+     * - Une nappe très aiguë (13–17 kHz) court sous tout le reste : peu gênante pour l’oreille humaine adulte,
+     *   pénible pour le chat, et sans répit ; discrète pour laisser l’essentiel de la puissance entre 2 et 12 kHz.
+     * - Ordre et durées imprévisibles, avec de brefs silences suivis d’attaques brusques : effet de sursaut
+     *   renouvelé, le chat ne s’habitue pas.
+     * - Saturation forte : forme d’onde presque carrée, énergie moyenne proche du maximum (le plus fort que
+     *   le haut-parleur puisse sortir au volume d’alarme maximal).
+     */
+    private fun catNightmare(random: Random): ShortArray {
+        val n = samples(NIGHTMARE_SECONDS)
+        val out = DoubleArray(n)
+        var at = 0
+        var last = -1
+        while (at < n) {
+            // Jamais deux fois le même motif de suite.
+            var kind = random.nextInt(7)
+            if (kind == last) kind = (kind + 1 + random.nextInt(6)) % 7
+            last = kind
+            val part = when (kind) {
+                0 -> hiss(random, random.nextDouble(0.5, 1.1))
+                1 -> sequence(*Array(random.nextInt(3, 6)) { sequence(spit(random), silence(random.nextDouble(0.03, 0.12))) })
+                2 -> screech(random.nextDouble(0.5, 1.0), random.nextDouble(2_600.0, 4_200.0))
+                3 -> chirps(random, random.nextDouble(0.6, 1.2))
+                4 -> foil(random, random.nextDouble(0.5, 0.9)).mix(normalize(air(random, 0.5), 0.6))
+                5 -> pulses(random.nextDouble(0.5, 1.0), random.nextDouble(6_000.0, 9_000.0))
+                else -> screech(random.nextDouble(0.4, 0.8), random.nextDouble(7_000.0, 9_500.0))
+            }
+            normalize(part).copyInto(out, at, 0, minOf(part.size, n - at))
+            at += part.size
+            // Bref silence de temps en temps : l’attaque suivante surprend davantage.
+            if (random.nextInt(3) == 0) at += samples(random.nextDouble(0.06, 0.18))
+        }
+        // Nappe aiguë continue (13–17 kHz, balayage lent).
+        var phase = 0.0
+        val bed = DoubleArray(n) { i ->
+            val f = 15_000 + 2_000 * sin(2 * PI * 0.7 * i / RATE)
+            phase += 2 * PI * f / RATE
+            sin(phase)
+        }
+        val mixed = DoubleArray(n) { out[it] + 0.18 * bed[it] }
+        val faded = mixed * envelope(n, 0.003, 0.05)
+        // Saturation forte (quasi carrée) : énergie moyenne maximale.
+        val drive = 4.0
+        return ShortArray(n) { (tanh(faded[it] * drive) / tanh(drive) * 32_400).toInt().coerceIn(-32_767, 32_767).toShort() }
+    }
+
+    /** Crachat de chat : souffle très bref et violent. */
+    private fun spit(random: Random): DoubleArray {
+        val n = samples(random.nextDouble(0.07, 0.14))
+        val burst = highPass(bandPass(noise(random, n), 5_000.0, 0.7), 1_500.0)
+        return normalize(DoubleArray(n) { burst[it] * exp(-it.toDouble() / RATE * 22) })
+    }
+
+    /** Crissement : deux aigus proches qui battent (dissonance) avec un léger vibrato, façon craie sur tableau. */
+    private fun screech(seconds: Double, base: Double): DoubleArray {
+        val n = samples(seconds); var p1 = 0.0; var p2 = 0.0
+        val wave = DoubleArray(n) { i ->
+            val t = i.toDouble() / RATE
+            val wobble = 1 + 0.03 * sin(2 * PI * 9 * t)
+            p1 += 2 * PI * base * wobble / RATE
+            p2 += 2 * PI * base * 1.06 * wobble / RATE
+            tanh(3 * sin(p1)) + tanh(3 * sin(p2))
+        }
+        return normalize(wave * envelope(n, 0.004, 0.03))
+    }
+
+    /** Sifflements rapides qui montent très haut (≈ 8 → 17 kHz), répétés. */
+    private fun chirps(random: Random, seconds: Double): DoubleArray {
+        val n = samples(seconds); val period = samples(random.nextDouble(0.08, 0.16)); var phase = 0.0
+        return normalize(DoubleArray(n) { i ->
+            val x = (i % period).toDouble() / period
+            phase += 2 * PI * (8_000 + 9_000 * x) / RATE
+            sin(phase)
+        } * envelope(n, 0.003, 0.02))
+    }
+
+    /** Bips aigus hachés très vite (≈ 14 par seconde). */
+    private fun pulses(seconds: Double, frequency: Double): DoubleArray {
+        val n = samples(seconds)
+        return normalize(DoubleArray(n) { i ->
+            val t = i.toDouble() / RATE
+            if ((t * 14) % 1.0 < 0.55) tanh(3 * sin(2 * PI * frequency * t)) else 0.0
+        } * envelope(n, 0.002, 0.02))
     }
 
     /** Saturation douce : son plus fort perçu sans écrêtage brutal, puis conversion 16 bits. */

@@ -62,7 +62,7 @@ class MeteringZoneTest {
 
 class DeterrentSoundsTest {
     @Test fun everySoundIsLoudAndLastsAboutASecond() {
-        for (effect in DeterrentSounds.Effect.entries) {
+        for (effect in DeterrentSounds.Effect.entries - DeterrentSounds.Effect.CAT_NIGHTMARE) {
             val pcm = DeterrentSounds.render(effect)
             val seconds = pcm.size.toDouble() / DeterrentSounds.RATE
             org.junit.Assert.assertTrue("${effect.id} : ${seconds}s", seconds in 0.4..3.0)
@@ -71,6 +71,23 @@ class DeterrentSoundsTest {
             val rms = kotlin.math.sqrt(pcm.sumOf { it.toDouble() * it } / pcm.size)
             // Son puissant : énergie moyenne élevée (saturation douce), sauf impulsions brèves séparées de silences.
             org.junit.Assert.assertTrue("${effect.id} : RMS $rms", rms > 3_000)
+        }
+    }
+
+    @Test fun catNightmareIsLongAndAsLoudAsPossible() {
+        val pcm = DeterrentSounds.render(DeterrentSounds.Effect.CAT_NIGHTMARE)
+        assertEquals((DeterrentSounds.NIGHTMARE_SECONDS * DeterrentSounds.RATE).toInt(), pcm.size)
+        val rms = kotlin.math.sqrt(pcm.sumOf { it.toDouble() * it } / pcm.size)
+        // Forme d’onde quasi carrée : énergie moyenne très proche de la crête.
+        org.junit.Assert.assertTrue("RMS $rms", rms > 18_000)
+        org.junit.Assert.assertTrue(pcm.maxOf { kotlin.math.abs(it.toInt()) } >= 32_000)
+        // Écoute hors téléphone : LYNX_DUMP_WAV=<chemin> écrit le son en WAV.
+        System.getenv("LYNX_DUMP_WAV")?.let { path ->
+            val data = java.nio.ByteBuffer.allocate(44 + pcm.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            data.put("RIFF".toByteArray()).putInt(36 + pcm.size * 2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
+                .putInt(DeterrentSounds.RATE).putInt(DeterrentSounds.RATE * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(pcm.size * 2)
+            pcm.forEach { data.putShort(it) }
+            java.io.File(path).writeBytes(data.array())
         }
     }
 
