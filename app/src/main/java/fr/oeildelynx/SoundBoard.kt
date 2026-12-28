@@ -53,6 +53,10 @@ internal class SoundBoard(private val context: Context) {
                 .setTransferMode(AudioTrack.MODE_STATIC).build()
         } catch (error: Exception) { Log.w(TAG, "Cannot play ${effect.id}", error); return }
         AlarmVolume.raise(context)
+        // Cauchemar du chat : amplificateur de sonie d’Android en plus du volume maximal (saturation assumée).
+        val boost = if (effect == DeterrentSounds.Effect.CAT_NIGHTMARE) try {
+            android.media.audiofx.LoudnessEnhancer(track.audioSessionId).apply { setTargetGain(NIGHTMARE_BOOST_MB); enabled = true }
+        } catch (error: Exception) { Log.w(TAG, "No loudness enhancer", error); null } else null
         try {
             track.write(pcm, 0, pcm.size)
             track.setVolume(AudioTrack.getMaxVolume())
@@ -66,6 +70,7 @@ internal class SoundBoard(private val context: Context) {
         } finally {
             if (current === track) current = null
             try { track.stop() } catch (_: Exception) { }
+            boost?.release()
             track.release()
             AlarmVolume.release(context)
         }
@@ -115,5 +120,9 @@ internal class SoundBoard(private val context: Context) {
 
     fun release() { current?.let { try { it.stop() } catch (_: Exception) { } }; worker.shutdownNow() }
 
-    companion object { private const val TAG = "LynxSoundBoard" }
+    companion object {
+        private const val TAG = "LynxSoundBoard"
+        /** Gain de l’amplificateur de sonie (millibels) : +15 dB. */
+        private const val NIGHTMARE_BOOST_MB = 1_500
+    }
 }
