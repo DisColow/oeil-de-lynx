@@ -21,7 +21,7 @@ internal object DeterrentSounds {
      * la version synthétisée ne sert que si l’enregistrement manque ou ne peut pas être lu.
      */
     enum class Effect(val id: String, val label: String, val description: String, val recording: String?) {
-        CAT_NIGHTMARE("catnightmare", "Cauchemar du chat", "20 s du pire pour un chat : feulements, crachats, crissements aigus, sifflements (synthétisé)", null),
+        CAT_NIGHTMARE("catnightmare", "Cauchemar du chat", "60 s du pire pour un chat : feulements, crachats, crissements aigus, sifflements (synthétisé)", null),
         ANGRY_CAT("angrycat", "Chat en colère", "Miaulements furieux d’un chat méchant", "fx_angrycat"),
         HISS("hiss", "Feulement", "Vrai chat qui feule", "fx_hiss"),
         GROWL_HISS("growl", "Grognement + feulement", "Grondement grave puis feulement (synthétisé)", "fx_growl"),
@@ -40,7 +40,7 @@ internal object DeterrentSounds {
     /** Durée de lecture maximale d’un son sur la caméra (le micro ignore ce temps-là). */
     fun playMs(effect: Effect) = if (effect == Effect.CAT_NIGHTMARE) (NIGHTMARE_SECONDS * 1000).toLong() + 1_000 else 12_000L
 
-    const val NIGHTMARE_SECONDS = 20.0
+    const val NIGHTMARE_SECONDS = 60.0
 
     fun render(effect: Effect, seed: Int = 7): ShortArray {
         val random = Random(seed)
@@ -209,7 +209,7 @@ internal object DeterrentSounds {
     }
 
     /**
-     * « Cauchemar du chat » : 20 s conçues pour être insupportables à un chat, au niveau le plus fort possible.
+     * « Cauchemar du chat » : 60 s conçues pour être insupportables à un chat, au niveau le plus fort possible.
      * - Les chats entendent jusqu’à ~64 kHz et sont les plus sensibles vers 8 kHz : tout se joue entre 2 et
      *   20 kHz (le haut de la plage que le haut-parleur d’un téléphone sait encore produire).
      * - Signaux de menace de l’espèce : feulements et crachats (souffle 2–10 kHz à attaque brutale).

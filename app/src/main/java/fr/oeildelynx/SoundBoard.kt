@@ -43,14 +43,16 @@ internal class SoundBoard(private val context: Context) {
         // Enregistrement réel en priorité ; synthèse seulement s’il manque ou échoue.
         if (playRecording(effect)) return
         val pcm = cache.getOrPut(effect) { DeterrentSounds.render(effect) }
+        // Sons longs (Cauchemar du chat, 60 s ≈ 5 Mo) : lecture en flux par morceaux plutôt qu’en un seul tampon.
+        val streamed = pcm.size > DeterrentSounds.RATE * 10
         val track = try {
             AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(DeterrentSounds.RATE)
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setBufferSizeInBytes(pcm.size * 2)
-                .setTransferMode(AudioTrack.MODE_STATIC).build()
+                .setBufferSizeInBytes(if (streamed) DeterrentSounds.RATE * 2 else pcm.size * 2)
+                .setTransferMode(if (streamed) AudioTrack.MODE_STREAM else AudioTrack.MODE_STATIC).build()
         } catch (error: Exception) { Log.w(TAG, "Cannot play ${effect.id}", error); return }
         AlarmVolume.raise(context)
         // Cauchemar du chat : amplificateur de sonie d’Android en plus du volume maximal (saturation assumée).
@@ -58,11 +60,26 @@ internal class SoundBoard(private val context: Context) {
             android.media.audiofx.LoudnessEnhancer(track.audioSessionId).apply { setTargetGain(NIGHTMARE_BOOST_MB); enabled = true }
         } catch (error: Exception) { Log.w(TAG, "No loudness enhancer", error); null } else null
         try {
-            track.write(pcm, 0, pcm.size)
+            if (!streamed) track.write(pcm, 0, pcm.size)
             track.setVolume(AudioTrack.getMaxVolume())
             current = track
             track.play()
             Log.i(TAG, "Playing ${effect.id}")
+            if (streamed) {
+                // write() bloque au rythme de la lecture ; un arrêt (son suivant, « je gère ») le fait revenir.
+                var at = 0
+                val chunk = DeterrentSounds.RATE / 4
+                while (at < pcm.size && track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                    val written = track.write(pcm, at, minOf(chunk, pcm.size - at))
+                    if (written <= 0) break
+                    at += written
+                }
+                // Laisse se vider le dernier tampon (1 s au plus).
+                val drainEnd = System.currentTimeMillis() + 1_200
+                while (System.currentTimeMillis() < drainEnd && track.playState == AudioTrack.PLAYSTATE_PLAYING &&
+                    track.playbackHeadPosition < at) Thread.sleep(40)
+                return
+            }
             // Attend la fin (ou l’arrêt par un son suivant) avant de rendre le volume.
             val endMs = System.currentTimeMillis() + pcm.size * 1000L / DeterrentSounds.RATE + 150
             while (System.currentTimeMillis() < endMs && track.playState == AudioTrack.PLAYSTATE_PLAYING) Thread.sleep(40)
