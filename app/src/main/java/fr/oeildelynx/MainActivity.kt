@@ -445,7 +445,7 @@ class MainActivity : ComponentActivity() {
             LynxUi.SheetItem(R.drawable.ic_bell, "Alarme automatique",
                 MonitorService.AUTO_ALARM_LABELS[prefs.getString(MonitorService.PREF_AUTO_ALARM, MonitorService.AUTO_OFF)].let { mode ->
                     if (prefs.getString(MonitorService.PREF_AUTO_ALARM, MonitorService.AUTO_OFF) == MonitorService.AUTO_OFF) "Désactivée"
-                    else "$mode · ${MonitorService.autoAlarmSoundLabel(prefs.getString(MonitorService.PREF_AUTO_ALARM_SOUND, MonitorService.SIREN) ?: MonitorService.SIREN)}"
+                    else "$mode · ${MonitorService.autoAlarmSoundLabel(prefs.getString(MonitorService.PREF_AUTO_ALARM_SOUND, MonitorService.DEFAULT_AUTO_ALARM_SOUND) ?: MonitorService.DEFAULT_AUTO_ALARM_SOUND)}"
                 }) { showAutoAlarm() },
             LynxUi.SheetItem(R.drawable.ic_battery, "Veille automatique (batterie)",
                 prefs.getInt(MonitorService.PREF_STANDBY_THRESHOLD, MonitorService.DEFAULT_STANDBY_THRESHOLD).let { if (it == 0) "Désactivée" else "Sous $it %, reprise au branchement" }) { showStandbyThreshold() },
@@ -539,7 +539,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showAutoAlarmSound() {
         val state = mapOf(
-            "aas" to (prefs.getString(MonitorService.PREF_AUTO_ALARM_SOUND, MonitorService.SIREN) ?: MonitorService.SIREN),
+            "aas" to (prefs.getString(MonitorService.PREF_AUTO_ALARM_SOUND, MonitorService.DEFAULT_AUTO_ALARM_SOUND) ?: MonitorService.DEFAULT_AUTO_ALARM_SOUND),
             "aac" to if (CustomAlarmSound.exists(this)) "1" else "0")
         AutoAlarmUi.chooseSound(this, LiveCamera.name(this), state, { pickCustomSound() }, CustomAlarmSound.file(this)) { picked ->
             picked?.let { applyAutoAlarm("autoalarmsound", it, MonitorService.PREF_AUTO_ALARM_SOUND) }

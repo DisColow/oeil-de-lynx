@@ -34,7 +34,8 @@ internal class SoundPreview(context: Context) {
                     @android.annotation.SuppressLint("DiscouragedApi")
                     val res = effect.recording?.let { context.resources.getIdentifier(it, "raw", context.packageName) } ?: 0
                     if (res != 0) playMedia { p -> context.resources.openRawResourceFd(res).use { p.setDataSource(it.fileDescriptor, it.startOffset, it.length) } }
-                    else playPcm(DeterrentSounds.render(effect), DeterrentSounds.RATE)
+                    // Les sons longs (Cauchemar du chat, 20 s) ne sont écoutés que sur leurs 6 premières secondes.
+                    else playPcm(DeterrentSounds.render(effect).let { if (it.size > PREVIEW_SAMPLES) it.copyOf(PREVIEW_SAMPLES) else it }, DeterrentSounds.RATE)
                     true
                 }
             }
@@ -74,6 +75,7 @@ internal class SoundPreview(context: Context) {
     }
 
     companion object {
+        private const val PREVIEW_SAMPLES = DeterrentSounds.RATE * 6
         /** Copie locale du son personnalisé envoyé à une caméra, pour pouvoir le réécouter ici. */
         fun customCopy(context: Context, cameraId: String) = File(context.filesDir, "custom_sound_${cameraId.hashCode().toUInt()}.audio")
     }

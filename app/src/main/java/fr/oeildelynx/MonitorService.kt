@@ -450,7 +450,7 @@ class MonitorService : LifecycleService() {
                             ownSoundUntil = SystemClock.elapsedRealtime() + CustomAlarmSound.MAX_PLAY_MS + 2_000
                             board().playFile(CustomAlarmSound.file(this), CustomAlarmSound.MAX_PLAY_MS)
                         } else DeterrentSounds.Effect.byId(request["id"])?.let { effect ->
-                            ownSoundUntil = SystemClock.elapsedRealtime() + 12_000
+                            ownSoundUntil = SystemClock.elapsedRealtime() + DeterrentSounds.playMs(effect)
                             board().play(effect)
                         }
                     } else if (request["op"] == "meter") {
@@ -684,7 +684,7 @@ class MonitorService : LifecycleService() {
     private fun prefs() = getSharedPreferences("lynx", Context.MODE_PRIVATE)
     private fun soundTriggersClips() = prefs().getBoolean(PREF_SOUND_TRIGGER, false)
     private fun autoAlarmMode() = prefs().getString(PREF_AUTO_ALARM, AUTO_OFF) ?: AUTO_OFF
-    private fun autoAlarmSound() = prefs().getString(PREF_AUTO_ALARM_SOUND, SIREN) ?: SIREN
+    private fun autoAlarmSound() = prefs().getString(PREF_AUTO_ALARM_SOUND, DEFAULT_AUTO_ALARM_SOUND) ?: DEFAULT_AUTO_ALARM_SOUND
     private fun autoAlarmOn(kind: String) = when (autoAlarmMode()) { AUTO_BOTH -> true; kind -> true; else -> false }
     private fun playingOwnSound() = siren?.isRunning == true || SystemClock.elapsedRealtime() < ownSoundUntil
 
@@ -716,7 +716,7 @@ class MonitorService : LifecycleService() {
             autoSoundRinging = true
             board().playFile(CustomAlarmSound.file(this), CustomAlarmSound.MAX_PLAY_MS) { finished() }
         } else DeterrentSounds.Effect.byId(sound)?.let { effect ->
-            ownSoundUntil = now + 12_000
+            ownSoundUntil = now + DeterrentSounds.playMs(effect)
             autoSoundRinging = true
             board().play(effect) { finished() }
         } ?: run {
@@ -935,6 +935,8 @@ class MonitorService : LifecycleService() {
         const val AUTO_BOTH = "both"
         val AUTO_ALARM_MODES = setOf(AUTO_OFF, AUTO_MOTION, AUTO_SOUND, AUTO_BOTH)
         const val SIREN = "siren"
+        /** Son de l’alarme automatique tant qu’aucun autre n’a été choisi. */
+        val DEFAULT_AUTO_ALARM_SOUND = DeterrentSounds.Effect.CAT_NIGHTMARE.id
         const val AUTO_ALARM_ARMING_MS = 60_000L
         private const val DETECT_MOTION = AUTO_MOTION
         private const val DETECT_SOUND = AUTO_SOUND
